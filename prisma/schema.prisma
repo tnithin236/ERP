@@ -1,0 +1,199 @@
+// Prisma Schema for Mini-ERP
+// Easily switchable to PostgreSQL: change provider to "postgresql" and update DATABASE_URL in .env
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique // ADMIN | INVENTORY_MANAGER | SALES_FINANCE
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  name           String
+  passwordHash   String
+  roleId         String
+  role           Role            @relation(fields: [roleId], references: [id])
+  isActive       Boolean         @default(true)
+  stockMovements StockMovement[]
+  salesOrders    SalesOrder[]
+  purchaseOrders PurchaseOrder[]
+  auditLogs      AuditLog[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Vendor {
+  id             String          @id @default(cuid())
+  name           String
+  email          String?         @unique
+  phone          String?
+  gstin          String?
+  address        String?
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Product {
+  id             String           @id @default(cuid())
+  sku            String           @unique
+  name           String
+  category       String
+  description    String?
+  unitPrice      Float
+  costPrice      Float
+  currentStock   Int              @default(0)
+  reorderLevel   Int              @default(5)
+  vendorId       String?
+  vendor         Vendor?          @relation(fields: [vendorId], references: [id])
+  stockMovements     StockMovement[]
+  orderItems         SalesOrderItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  createdAt          DateTime            @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model StockMovement {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type          String   // STOCK_IN | STOCK_OUT | ADJUSTMENT
+  quantity      Int      // positive or negative delta
+  previousStock Int
+  newStock      Int
+  reason        String
+  referenceId   String?  // e.g., SalesOrder ID
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  createdAt     DateTime @default(now())
+}
+
+model Customer {
+  id          String       @id @default(cuid())
+  name        String
+  email       String       @unique
+  phone       String?
+  gstin       String?
+  address     String?
+  state       String       @default("Karnataka")
+  salesOrders SalesOrder[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model SalesOrder {
+  id          String           @id @default(cuid())
+  orderNumber String           @unique
+  customerId  String
+  customer    Customer         @relation(fields: [customerId], references: [id])
+  status      String           @default("DRAFT") // DRAFT | CONFIRMED | CANCELLED
+  taxType     String           @default("CGST_SGST") // CGST_SGST | IGST
+  subtotal    Float
+  taxAmount   Float
+  totalAmount Float
+  notes       String?
+  createdById String
+  createdBy   User             @relation(fields: [createdById], references: [id])
+  items       SalesOrderItem[]
+  invoice     Invoice?
+  confirmedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model SalesOrderItem {
+  id           String     @id @default(cuid())
+  salesOrderId String
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id])
+  quantity     Int
+  unitPrice    Float
+  lineTotal    Float
+}
+
+model Invoice {
+  id            String     @id @default(cuid())
+  invoiceNumber String     @unique
+  salesOrderId  String     @unique
+  salesOrder    SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  status        String     @default("UNPAID") // DRAFT | UNPAID | PAID | CANCELLED
+  taxType       String     // CGST_SGST | IGST
+  subtotal      Float
+  cgstRate      Float      @default(0)
+  sgstRate      Float      @default(0)
+  igstRate      Float      @default(0)
+  cgstAmount    Float      @default(0)
+  sgstAmount    Float      @default(0)
+  igstAmount    Float      @default(0)
+  totalAmount   Float
+  issuedAt      DateTime   @default(now())
+  dueDate       DateTime?
+  paidAt        DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  entityType String   // PRODUCT | STOCK_MOVEMENT | CUSTOMER | VENDOR | SALES_ORDER | PURCHASE_ORDER | INVOICE | USER
+  entityId   String
+  action     String   // CREATE | UPDATE | DELETE | CONFIRM | STATUS_CHANGE
+  details    String   // JSON string or human-readable summary
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+}
+
+model PurchaseOrder {
+  id          String              @id @default(cuid())
+  poNumber    String              @unique
+  vendorId    String
+  vendor      Vendor              @relation(fields: [vendorId], references: [id])
+  status      String              @default("DRAFT") // DRAFT | ORDERED | RECEIVED | CANCELLED
+  totalAmount Float
+  notes       String?
+  createdById String
+  createdBy   User                @relation(fields: [createdById], references: [id])
+  items       PurchaseOrderItem[]
+  orderedAt   DateTime?
+  receivedAt  DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model PurchaseOrderItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Int
+  unitCost        Float
+  lineTotal       Float
+}
+
+model CompanySettings {
+  id             String   @id @default("default")
+  companyName    String   @default("NexaERP Operations Pvt Ltd")
+  gstin          String   @default("29AAACN1234A1Z5")
+  address        String   @default("Electronic City, Bengaluru")
+  state          String   @default("Karnataka")
+  email          String   @default("billing@nexaerp.local")
+  phone          String   @default("+91-80-4000-1000")
+  defaultGstRate Float    @default(18)
+  updatedAt      DateTime @updatedAt
+}

@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NexaERP — Modular Mini-ERP
+
+A production-ready Mini-ERP built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Prisma ORM**, and **SQLite** (switchable to PostgreSQL).
+
+## Core Modules
+
+- **Authentication & RBAC**: HTTP-only JWT (`HS256`) sessions with `bcryptjs` password hashing and 3 roles (`ADMIN`, `INVENTORY_MANAGER`, `SALES_FINANCE`).
+- **Operations Dashboard**: Real-time KPIs (Paid Revenue, Pending Invoices, Low-Stock Alerts, Total Orders) and cross-department activity feed.
+- **Inventory & Warehouse**: Product CRUD, automatic low-stock alerts (`currentStock <= reorderLevel`), atomic stock adjustments, and Stock Movement logs + CSV export.
+- **Vendors & Purchase Orders**: Supplier directory CRUD, PO lifecycle (`DRAFT` → `ORDERED` → `RECEIVED`), and automatic `STOCK_IN` inventory restocking on goods receipt.
+- **Customers, Sales Orders & GST Invoicing**: Customer directory CRUD, live stock validation on order creation, atomic order confirmation (stock deduction + `STOCK_OUT` movement + numbered GST invoice generation with `CGST 9% + SGST 9%` or `IGST 18%`), printable invoice view, and GST CSV export.
+- **Users & Roles (Admin)**: Create/edit users, assign roles, reset passwords, and activate/deactivate accounts.
+- **Financial & Inventory Reports**: Live inventory valuation, GST tax summary, and top-selling SKUs.
+- **Audit Trail**: Immutable compliance log of critical ERP actions + CSV export.
+- **Healthcheck**: `GET /api/health` verifies database connectivity.
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
+npx prisma generate
+npx prisma db push
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Demo Accounts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| Admin | `admin@erp.local` | `Admin@123` |
+| Inventory Manager | `inventory@erp.local` | `Inventory@123` |
+| Sales & Finance | `sales@erp.local` | `Sales@123` |
 
-## Learn More
+## Switching to PostgreSQL
 
-To learn more about Next.js, take a look at the following resources:
+1. In `prisma/schema.prisma`, change `provider = "sqlite"` to `provider = "postgresql"`.
+2. Update `DATABASE_URL` in `.env` to your PostgreSQL connection string.
+3. Run:
+   ```bash
+   npx prisma generate
+   npx prisma db push
+   npm run db:seed
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Docker & Compose (PostgreSQL)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Ensure `provider = "postgresql"` is set in `prisma/schema.prisma`.
+2. Build and start PostgreSQL + Next.js:
+   ```bash
+   docker compose up -d --build
+   ```
+3. Push schema & seed the database (first run):
+   ```bash
+   npx prisma db push
+   npm run db:seed
+   ```
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
